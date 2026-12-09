@@ -1,7 +1,11 @@
 name: Release
+# A new release is made automatically when the version in
+# extension/manifest.json changes on main (or when run by hand).
 on:
   push:
-    tags: ['v*']
+    branches: [main]
+    paths: ['extension/**', 'installer/**', 'docs/**', '.github/workflows/release.yml']
+  workflow_dispatch:
 permissions:
   contents: write
 jobs:
@@ -9,18 +13,25 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Check version matches tag
+      - name: Read version
+        id: v
+        run: echo "tag=v$(jq -r .version extension/manifest.json)" >> "$GITHUB_OUTPUT"
+      - name: Skip if this version is already released
+        id: exists
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          V=$(jq -r .version extension/manifest.json)
-          [ "v$V" = "${GITHUB_REF_NAME}" ] || { echo "manifest version v$V != tag ${GITHUB_REF_NAME}"; exit 1; }
+          if gh release view "${{ steps.v.outputs.tag }}" >/dev/null 2>&1; then echo "skip=true" >> "$GITHUB_OUTPUT"; else echo "skip=false" >> "$GITHUB_OUTPUT"; fi
       - name: Build assets
+        if: steps.exists.outputs.skip == 'false'
         run: |
           mkdir -p dist
           (cd extension && zip -r ../dist/SORAnarabi-extension.zip .)
           cp installer/SORAnarabi_setup.bat dist/
           cp docs/SORAnarabi_guide.pdf dist/
       - name: Create release
+        if: steps.exists.outputs.skip == 'false'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "${GITHUB_REF_NAME}" dist/* --title "SORAnarabi ${GITHUB_REF_NAME}" --notes-file docs/release-notes.md
+          gh release create "${{ steps.v.outputs.tag }}" dist/* --target "${GITHUB_SHA}" --title "SORAnarabi ${{ steps.v.outputs.tag }}" --notes-file docs/release-notes.md
