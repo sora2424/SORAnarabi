@@ -47,14 +47,26 @@ echo.
 
 powershell -NoProfile -Command "Set-Clipboard -Value ($env:LOCALAPPDATA + '\SORAnarabi')"
 
-set "BROWSER="
-reg query "HKCU\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\chrome.exe" >nul 2>&1 && set "BROWSER=chrome"
-reg query "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\chrome.exe" >nul 2>&1 && set "BROWSER=chrome"
+set "HASCHROME="
+set "HASEDGE="
+reg query "HKCU\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\chrome.exe" >nul 2>&1 && set "HASCHROME=1"
+reg query "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\chrome.exe" >nul 2>&1 && set "HASCHROME=1"
+reg query "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\msedge.exe" >nul 2>&1 && set "HASEDGE=1"
+reg query "HKCU\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\msedge.exe" >nul 2>&1 && set "HASEDGE=1"
+set "BROWSER=edge"
+if defined HASCHROME set "BROWSER=chrome"
+if defined HASCHROME if defined HASEDGE (
+  echo  どちらのブラウザで使いますか？
+  echo     1 = Google Chrome
+  echo     2 = Microsoft Edge
+  choice /c 12 /n /m "  1 か 2 のキーを押してください: "
+  if errorlevel 2 (set "BROWSER=edge") else (set "BROWSER=chrome")
+  echo.
+)
 echo  3. 拡張機能のページを開きます...
 if "%BROWSER%"=="chrome" (
   start "" chrome "chrome://extensions/"
 ) else (
-  echo     Chrome が見つからなかったので Edge を開きます。
   start "" msedge "edge://extensions/"
 )
 echo.
@@ -67,8 +79,13 @@ if "%MODE%"=="update" (
 ) else (
   echo   はじめてのインストールです。ガイドPDFの絵も見てね。
   echo.
-  echo   ^(1^) 右上の「デベロッパー モード」をオンにする
-  echo   ^(2^) 左上の「パッケージ化されていない拡張機能を読み込む」を押す
+  if "%BROWSER%"=="chrome" (
+    echo   ^(1^) 右上の「デベロッパー モード」をオンにする
+    echo   ^(2^) 左上の「パッケージ化されていない拡張機能を読み込む」を押す
+  ) else (
+    echo   ^(1^) 左側の下のほうの「開発者モード」をオンにする
+    echo   ^(2^) 上のほうの「展開して読み込み」を押す
+  )
   echo   ^(3^) 出てきた画面の上の場所の欄を押して Ctrl + V → Enter
   echo   ^(4^) 右下の「フォルダーの選択」を押す
   echo.
